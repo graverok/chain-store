@@ -75,23 +75,23 @@ test("task errors", async () => {
   task1.watch(handler("t1"));
   task1.done.watch(handler("t1d"));
   task1.fail.watch(handler("t1f"));
-  task1.end.watch(handler("t1x"));
+  task1.end.watch(handler("t1e"));
 
   task1(5)
     .then(handler("pt1"))
     .catch(handler("pft1"))
-    .finally(() => handler("pxt1")("fin"));
+    .finally(() => handler("pet1")("fin"));
   task1(10)
     .then(handler("pt1"))
     .catch(handler("pft1"))
-    .finally(() => handler("pxt1")("fin"));
+    .finally(() => handler("pet1")("fin"));
 
   expect(res).toBe("t1-5 t1-10");
 
   res = "";
   await delay(200);
   expect(res).toBe(
-    `t1d-5-5 pt1-5 t1x-5 pxt1-"fin" t1f-"error-10"-10 t1x-10 pft1-"error-10" pxt1-"fin"`,
+    `t1d-5-5 t1e-5 pt1-5 pet1-"fin" t1f-"error-10"-10 t1e-10 pft1-"error-10" pet1-"fin"`,
   );
 });
 
@@ -194,11 +194,11 @@ test("sync task", async () => {
 
   expect(res).toBe("a1-10 t1-10");
   await delay();
-  expect(res).toBe("a1-10 t1-10 t1d-20-10");
+  expect(res).toBe("a1-10 t1-10 t1d-20-10 t1e-10");
   await delay();
-  expect(res).toBe("a1-10 t1-10 t1d-20-10 pt1-20 t1e-10");
+  expect(res).toBe("a1-10 t1-10 t1d-20-10 t1e-10 pt1-20");
   await delay();
-  expect(res).toBe("a1-10 t1-10 t1d-20-10 pt1-20 t1e-10 done");
+  expect(res).toBe("a1-10 t1-10 t1d-20-10 t1e-10 pt1-20 done");
 });
 
 test("task pending sync", async () => {
@@ -217,10 +217,7 @@ test("task pending sync", async () => {
 
   res = "";
   await delay();
-  expect(res).toBe("t1d-20-10 t1d-20-10 t1d-20-10");
-  await delay();
-  await delay();
-  expect(res).toBe("t1d-20-10 t1d-20-10 t1d-20-10 t1e-10 t1e-10 t1e-10");
+  expect(res).toBe("t1d-20-10 t1e-10 t1d-20-10 t1e-10 t1d-20-10 t1e-10");
 
   res = "";
   await delay();
