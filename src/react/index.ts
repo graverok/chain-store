@@ -36,6 +36,8 @@ const adapt = <State>($store: SourcePart<State> | Source<State>) => {
   });
 };
 
+export * from "chain-store";
+
 export interface StorePart<State> extends SourcePart<State> {
   use<Selected = State>(
     mapper?: (state: State) => Selected,
@@ -43,6 +45,7 @@ export interface StorePart<State> extends SourcePart<State> {
   ): Selected;
   map<Selected>(mapper: (state: State) => Selected): StorePart<Selected>;
 }
+
 export interface Store<State> extends Source<State> {
   use<Selected = State>(
     mapper?: (state: State) => Selected,
@@ -56,8 +59,6 @@ export interface Store<State> extends Source<State> {
   ): Store<State>;
   off(unit?: Unit): Store<State>;
 }
-export type { Action, Task, Unit, Disposer, Call } from "chain-store";
 
 export const store = <State>(initialState: State) =>
   adapt(factory(initialState)) as Store<State>;
-export { chain } from "chain-store";

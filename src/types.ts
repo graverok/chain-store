@@ -17,26 +17,25 @@ export interface Action<Input = void, Output = Input> extends Call<
     watcher: (params: Param) => void,
   ): Disposer;
   watch(watcher: (params: Output) => void): Disposer;
+  map<Param>(this: Action<Input, Promise<Param>>): Action<Input, Param>;
+  map(): Action<Input, Output>;
   map<Mapped, Param>(
     this: Action<Input, Promise<Param>>,
-    map: (params: Param) => Promise<Mapped> | Mapped,
+    fn: (params: Param, block: never) => Promise<Mapped> | Mapped,
   ): Action<Input, Mapped>;
   map<Mapped>(
-    fn: (params: Output) => Promise<Mapped> | Mapped,
+    fn: (params: Output, block: never) => Promise<Mapped> | Mapped,
   ): Action<Input, Mapped>;
-  filter<Param>(
-    this: Action<Input, Promise<Param>>,
-    fn: (params: Param) => Promise<boolean> | boolean,
-  ): Action<Input, Param>;
-  filter(
-    fn: (params: Output) => Promise<boolean> | boolean,
-  ): Action<Input, Output>;
   task<Result, Param>(
     this: Action<Input, Promise<Param>>,
-    fn: (params: Param) => Promise<Result> | Result,
+  ): Task<Input, Param, Param>;
+  task(): Task<Input, Output, Output>;
+  task<Result, Param>(
+    this: Action<Input, Promise<Param>>,
+    fn: (params: Param, block: never) => Promise<Result> | Result,
   ): Task<Input, Param, Result>;
   task<Result>(
-    fn: (input: Output) => Promise<Result> | Result,
+    fn: (input: Output, block: never) => Promise<Result> | Result,
   ): Task<Input, Output, Result>;
 }
 

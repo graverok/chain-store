@@ -23,13 +23,28 @@ test("dedupe", async () => {
   task(20).then(fn);
   await delay(50);
   task(10).then(fn);
-
   expect(res).toBe("t-10 t-10 t-20 t-10");
   await delay(50);
   expect(res).toBe("t-10 t-10 t-20 t-10 td-20");
   await delay(100);
   expect(res).toBe("t-10 t-10 t-20 t-10 td-20 td-40");
   expect(fn).toHaveBeenCalledTimes(4);
+});
+
+test("immediate dedupe", async () => {
+  const task = chain<number>().task(dedupe(mapper(2)));
+  const fn = vi.fn();
+  const fn2 = vi.fn();
+  const d = task.done.watch(() => {
+    d();
+    task(10).then(fn2);
+  });
+  task.done.watch(fn);
+  task(10).then(fn2);
+  task(10).then(fn2);
+  await delay(500);
+  expect(fn).toHaveBeenCalledTimes(2);
+  expect(fn2).toHaveBeenCalledTimes(3);
 });
 
 const request = ({ n }: { n: number }) =>
@@ -70,13 +85,10 @@ const abortiveRequest = (params: number, { signal }: { signal: AbortSignal }) =>
       resolve(params * 2);
     }, 200);
 
-    const int = setInterval(() => {
-      if (signal.aborted) {
-        reject("Abort");
-        clearTimeout(tmr);
-        clearInterval(int);
-      }
-    }, 30);
+    signal.onabort = () => {
+      reject(Object.assign(new Error("abort"), { name: "AbortError" }));
+      clearTimeout(tmr);
+    };
   });
 
 test("supersede", async () => {
@@ -84,10 +96,13 @@ test("supersede", async () => {
   const fail = vi.fn();
   const success = vi.fn();
   const done = vi.fn();
+  const failWatch = vi.fn();
 
   task.done.watch((p, r) => {
     done(p + r);
   });
+
+  task.fail.watch(failWatch);
 
   for (let i = 0; i < 10; i++) {
     await delay(50);
@@ -98,6 +113,7 @@ test("supersede", async () => {
   await delay(200);
 
   expect(fail).toHaveBeenCalledTimes(9);
+  expect(failWatch).toHaveBeenCalledTimes(0);
   expect(success).toHaveBeenCalledExactlyOnceWith(20);
   expect(done).toHaveBeenCalledExactlyOnceWith(30);
 });

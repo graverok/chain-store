@@ -1,55 +1,56 @@
-import { invoke, subscriber, type Config, type External } from "./lib.js";
-import { Action, Task } from "./types.js";
+import {
+  invoke,
+  subscriber,
+  type Config,
+  type External,
+  type Emitter,
+} from "./lib.js";
+import { type Action } from "./types.js";
 
-const create = <Input = void, Output = Input>(
-  type?: number,
-  fn?: (params: any) => Promise<any> | any,
+const createChain = <Input = void, Output = Input>(
+  fn?: (params: any, block: never) => Promise<any> | any,
   start?: Config,
   prev?: Config,
+  task?: number,
 ) => {
-  const config: Config = [type, fn, null];
+  const config: Config = [task, fn, , ,];
   prev?.push(config);
 
   return Object.assign(
     (input: Input) => {
-      let external: External | undefined = void 0;
-      let promise: Promise<unknown> | undefined = void 0;
-      if (type === 2) {
-        promise = new Promise<unknown>((...args) => {
-          external = args;
-        });
-        promise.catch(() => {});
-      }
-      invoke(input, [1], start ?? config, config, external);
+      let external: External[] | undefined;
+      let promise: Promise<unknown> | undefined;
+      task &&
+        ((promise = new Promise<unknown>((...args) => (external = [args]))),
+        promise.catch(() => {}));
+      invoke(input, start ?? config, [1], config, external);
       return promise;
     },
-    subscriber(config, 2),
-    type !== 2
+    subscriber(config as unknown as Emitter[], 2),
+    task
       ? {
-          map: <Result>(fn: (params: Output) => Promise<Result> | Result) =>
-            create<Input, Result>(0, fn, start ?? config, config) as Action<
-              Input,
-              Output
-            >,
-          filter: (fn: (params: Output) => Promise<boolean> | boolean) =>
-            create<Input, Output>(1, fn, start ?? config, config) as Action<
-              Input,
-              Output
-            >,
-          task: <Result>(fn: (params: Output) => Promise<Result> | Result) =>
-            create<Input, Result>(2, fn, start ?? config, config) as Task<
-              Input,
-              Output,
-              Result
-            >,
+          done: subscriber(config as unknown as Emitter[], 4),
+          fail: subscriber(config as unknown as Emitter[], 5),
+          end: subscriber(config as unknown as Emitter[], 6),
         }
       : {
-          done: subscriber(config, 4),
-          fail: subscriber(config, 5),
-          end: subscriber(config, 6),
+          map: <Result>(fn?: (params: Output) => Promise<Result> | Result) =>
+            createChain<Input, typeof fn extends void ? Output : Result>(
+              fn,
+              start ?? config,
+              config,
+            ),
+          task: <Result>(fn?: (params: Output) => Promise<Result> | Result) =>
+            createChain<Input, typeof fn extends void ? Output : Result>(
+              fn,
+              start ?? config,
+              config,
+              1,
+            ),
         },
   );
 };
 
-export const chain = <Input = void>() =>
-  create<Input, Input>() as Action<Input, Input>;
+export const chain = <Input = void, Output = Input>(
+  fn?: (params: Input, block: never) => Promise<Output> | Output,
+) => createChain<Input, Output>(fn) as Action<Input, Output>;

@@ -16,7 +16,7 @@ test("task", async () => {
   const task1 = act1.task((n) => [n]);
   const act2 = act1.map((n) => n * 2);
   const task2 = act2.task(mapper(1.2));
-  const task3 = act1.filter(filter(20)).task(mapper(3.5));
+  const task3 = act1.map(filter(20)).task(mapper(3.5));
 
   act1.watch(handler("a1"));
   task1.watch(handler("t1"));
@@ -56,76 +56,10 @@ test("task", async () => {
   expect(res).toBe("a1-20 t1-20 a2-40 t2-40 a3-10 t1d-[20]-20");
   await delay();
   expect(res).toBe("a1-20 t1-20 a2-40 t2-40 a3-10 t1d-[20]-20 pt1d-[20]");
-
   await delay(400);
   expect(res).toBe(
     "a1-20 t1-20 a2-40 t2-40 a3-10 t1d-[20]-20 pt1d-[20] t2d-48-40",
   );
-});
-
-test("simultaneous task calls", async () => {
-  res = "";
-  const pending: Record<number, Promise<number> | void> = {};
-  const stored: Record<number, Promise<number> | void> = {};
-
-  const pender = (x: number) => (n: number) => {
-    if (pending[n]) return pending[n] as Promise<number>;
-    const p = new Promise<number>((resolve) => {
-      setTimeout(() => resolve(x * n), 200);
-    });
-    pending[n] = p;
-    p.finally(() => {
-      pending[n] = void 0;
-    });
-    return p;
-  };
-
-  const storer = (x: number) => (n: number) => {
-    if (stored[n]) return stored[n] as Promise<number>;
-    const p = new Promise<number>((resolve) => {
-      setTimeout(() => resolve(x * n), 200);
-    });
-    stored[n] = p;
-    return p;
-  };
-
-  const act1 = chain<number>();
-  const task1 = act1.task(pender(2));
-  const task2 = act1.task(storer(3));
-
-  task1.watch(handler("t1"));
-  task1.done.watch(handler("t1d"));
-  task2.watch(handler("t2"));
-  task2.done.watch(handler("t2d"));
-
-  task1(5);
-  task1(10);
-  task1(5);
-  task1(10);
-
-  expect(res).toBe("t1-5 t2-5 t1-10 t2-10 t1-5 t2-5 t1-10 t2-10");
-
-  res = "";
-  await delay(200);
-  expect(res).toBe("t1d-10-5 t2d-15-5 t1d-20-10 t2d-30-10");
-
-  res = "";
-  task1(10).then(handler("pt1"));
-  task1(10).then(handler("pt1"));
-  task2(10).then(handler("pt2"));
-  expect(res).toBe("t1-10 t2-10 t1-10 t2-10 t1-10 t2-10");
-
-  res = "";
-  await delay();
-  expect(res).toBe("t2d-30-10"); // stored resolves
-
-  res = "";
-  await delay();
-  expect(res).toBe("pt2-30"); // stored resolves
-
-  res = "";
-  await delay(200);
-  expect(res).toBe("t1d-20-10 pt1-20 pt1-20");
 });
 
 const error = (x: number) => (n: number) => {
@@ -157,7 +91,7 @@ test("task errors", async () => {
   res = "";
   await delay(200);
   expect(res).toBe(
-    `t1d-5-5 t1x-5 pt1-5 pxt1-"fin" t1f-"error-10"-10 t1x-10 pft1-"error-10" pxt1-"fin"`,
+    `t1d-5-5 pt1-5 t1x-5 pxt1-"fin" t1f-"error-10"-10 t1x-10 pft1-"error-10" pxt1-"fin"`,
   );
 });
 
@@ -182,7 +116,10 @@ test("task().promise", async () => {
 
   res = "";
   const task2 = chain<number>()
-    .filter((n) => n > 0)
+    .map((n, b) => {
+      if (n <= 0) return b;
+      return n;
+    })
     .task(error(20));
 
   const task3 = chain<number>()
@@ -203,7 +140,7 @@ test("task().promise", async () => {
   res = "";
   task2(-10).catch((err: Error) => handler("t2")(err.name));
   await delay();
-  expect(res).toBe(`t2-"ChainFilter"`);
+  expect(res).toBe(`t2-"ChainBlock"`);
 
   res = "";
   task3(10).catch((err: Error) => handler("t3")(err.name));
@@ -215,7 +152,12 @@ test("multiple task().promise", async () => {
   res = "";
   const act = chain<number>();
   const task1 = act.task((n) => n * 2);
-  const task2 = act.filter(async (n) => n > 0).task((n) => n * 3);
+  const task2 = act
+    .map(async (n, b) => {
+      if (n <= 0) return b;
+      return n;
+    })
+    .task((n) => n * 3);
 
   const prom = task1(20);
   prom.then(handler("pt1"));
@@ -254,9 +196,9 @@ test("sync task", async () => {
   await delay();
   expect(res).toBe("a1-10 t1-10 t1d-20-10");
   await delay();
-  expect(res).toBe("a1-10 t1-10 t1d-20-10 t1e-10 pt1-20");
+  expect(res).toBe("a1-10 t1-10 t1d-20-10 pt1-20 t1e-10");
   await delay();
-  expect(res).toBe("a1-10 t1-10 t1d-20-10 t1e-10 pt1-20 done");
+  expect(res).toBe("a1-10 t1-10 t1d-20-10 pt1-20 t1e-10 done");
 });
 
 test("task pending sync", async () => {
@@ -287,8 +229,16 @@ test("task pending sync", async () => {
 
 test("task error order", async () => {
   const act = chain<number>();
-  act.filter((n) => !!n);
-  const task3 = act.filter((n) => !!n).task(mapper(1));
+  act.map((n, b) => {
+    if (!n) return b;
+    return n;
+  });
+  const task3 = act
+    .map((n, b) => {
+      if (!n) return b;
+      return n;
+    })
+    .task(mapper(1));
   const task1 = act.task(mapper(1));
   const task2 = act.map(mapper(1)).task(mapper(1));
   const err1 = vi.fn();

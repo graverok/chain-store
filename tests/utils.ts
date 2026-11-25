@@ -11,8 +11,10 @@ export const mapper = (m: number) => (n: number) => {
   });
 };
 
-export const filter = (v: number) => (n: number) => {
-  return new Promise<boolean>((resolve) => {
-    setTimeout(() => resolve(n !== v), 200);
+export const filter = (v: number) => (n: number, b: unknown) => {
+  return new Promise<number>((resolve) => {
+    setTimeout(() => {
+      resolve(n === v ? (b as number) : n);
+    }, 200);
   });
 };

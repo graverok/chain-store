@@ -1,29 +1,30 @@
 export const throttle = <Params, Result>(
   delay: number,
-  fn: (params: Params) => Result,
+  fn: (params: Params, blocker: never) => Result,
 ) => {
-  let resolve: void | ((result: Result) => void);
-  let reject: void | ((error: Error) => void);
+  let resolve: ((result: Result) => void) | undefined;
+  let promise: Promise<Result> | undefined;
   let stored: Params;
   let tmr: number;
 
-  return (params: Params) => {
+  return (params: Params, blocker: never) => {
     if (tmr) {
-      reject?.(Object.assign(new Error(), { name: "ChainFilter" }));
       stored = params;
-      return new Promise<Result>((res, rej) => {
-        resolve = res;
-        reject = rej;
-      });
+      return (
+        promise ??
+        new Promise<Result>((res) => {
+          resolve = res;
+        })
+      );
     }
 
     tmr = setTimeout(() => {
-      resolve?.(fn(stored as Params));
+      resolve?.(fn(stored as Params, blocker));
       resolve = undefined;
-      reject = undefined;
+      promise = undefined;
       tmr = 0;
     }, delay) as unknown as number;
 
-    return fn(params);
+    return fn(params, blocker);
   };
 };

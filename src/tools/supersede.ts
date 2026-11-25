@@ -2,7 +2,7 @@ export const supersede = <Result, Params>(
   request: (params: Params, init: { signal: AbortSignal }) => Promise<Result>,
 ) => {
   let abortController: AbortController | undefined;
-  return (params: Params) => {
+  return (params: Params, blocker: never) => {
     abortController?.abort();
     abortController = new AbortController();
 
@@ -13,12 +13,11 @@ export const supersede = <Result, Params>(
       return res;
     }
 
-    res
-      .then(() => {
-        abortController = void 0;
-      })
-      .catch(() => void 0);
-
-    return res;
+    return new Promise<Result>((resolve, reject) => {
+      res.then(resolve).catch((error: Error) => {
+        if (error && error.name === "AbortError") resolve(blocker);
+        reject(error);
+      });
+    });
   };
 };
