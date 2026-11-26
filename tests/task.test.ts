@@ -117,7 +117,7 @@ test("task().promise", async () => {
   res = "";
   const task2 = chain<number>()
     .map((n, b) => {
-      if (n <= 0) return b;
+      if (n <= 0) b();
       return n;
     })
     .task(error(20));
@@ -154,7 +154,7 @@ test("multiple task().promise", async () => {
   const task1 = act.task((n) => n * 2);
   const task2 = act
     .map(async (n, b) => {
-      if (n <= 0) return b;
+      if (n <= 0) b();
       return n;
     })
     .task((n) => n * 3);
@@ -232,7 +232,7 @@ test("task error order", async () => {
   });
   const task3 = act
     .map((n, b) => {
-      if (!n) return b;
+      if (!n) b();
       return n;
     })
     .task(mapper(1));

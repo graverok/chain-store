@@ -31,6 +31,18 @@ test("dedupe", async () => {
   expect(fn).toHaveBeenCalledTimes(4);
 });
 
+test("dedupe actions", async () => {
+  const fn = vi.fn((n: number) => n.toString());
+  const action = chain<number>(dedupe(mapper(2))).map(fn);
+
+  action(10);
+  action(10);
+  action(10);
+
+  await delay(200);
+  expect(fn).toHaveBeenCalledOnce();
+});
+
 test("immediate dedupe", async () => {
   const task = chain<number>().task(dedupe(mapper(2)));
   const fn = vi.fn();

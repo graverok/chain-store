@@ -10,7 +10,7 @@ const handler = (p: string) => (r: any) => {
 test("action chaining and disposing", () => {
   res = "";
   const fn1 = chain<number>();
-  const fn2 = fn1.map((n, b) => (n === 20 ? b : n));
+  const fn2 = fn1.map((n, b) => (n === 20 ? b() : n));
   const fn3 = fn1.map((n) => n + 3);
   const fn4 = fn2.map((n) => n + 4);
   const fn5 = fn3.map((n) => n + 5);
@@ -163,7 +163,7 @@ test("action chaining lifecycle", () => {
 
 test("action map/filter => void 0", () => {
   const action = chain<number>();
-  const act1 = action.map((_, b) => b);
+  const act1 = action.map((_, b) => b());
   const act2 = action.map(() => void 0);
   const fn1 = vi.fn();
   const fn2 = vi.fn();

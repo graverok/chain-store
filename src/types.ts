@@ -8,6 +8,8 @@ export interface Call<Input, Output = void> {
   (params: Input | Promise<Input>): Output;
 }
 
+export type Blocker = () => never;
+
 export interface Action<Input = void, Output = Input> extends Call<
   Input,
   void
@@ -21,10 +23,10 @@ export interface Action<Input = void, Output = Input> extends Call<
   map(): Action<Input, Output>;
   map<Mapped, Param>(
     this: Action<Input, Promise<Param>>,
-    fn: (params: Param, block: never) => Promise<Mapped> | Mapped,
+    fn: (params: Param, blocker: Blocker) => Promise<Mapped> | Mapped,
   ): Action<Input, Mapped>;
   map<Mapped>(
-    fn: (params: Output, block: never) => Promise<Mapped> | Mapped,
+    fn: (params: Output, blocker: Blocker) => Promise<Mapped> | Mapped,
   ): Action<Input, Mapped>;
   task<Result, Param>(
     this: Action<Input, Promise<Param>>,
@@ -32,10 +34,10 @@ export interface Action<Input = void, Output = Input> extends Call<
   task(): Task<Input, Output, Output>;
   task<Result, Param>(
     this: Action<Input, Promise<Param>>,
-    fn: (params: Param, block: never) => Promise<Result> | Result,
+    fn: (params: Param, blocker: Blocker) => Promise<Result> | Result,
   ): Task<Input, Param, Result>;
   task<Result>(
-    fn: (input: Output, block: never) => Promise<Result> | Result,
+    fn: (input: Output, blocker: Blocker) => Promise<Result> | Result,
   ): Task<Input, Output, Result>;
 }
 

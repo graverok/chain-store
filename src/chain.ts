@@ -5,10 +5,10 @@ import {
   type External,
   type Emitter,
 } from "./lib.js";
-import { type Action } from "./types.js";
+import { type Action, Blocker } from "./types.js";
 
 const createChain = <Input = void, Output = Input>(
-  fn?: (params: any, block: never) => Promise<any> | any,
+  fn?: (params: any, blocker: Blocker) => Promise<any> | any,
   start?: Config,
   prev?: Config,
   task?: number,
@@ -18,7 +18,7 @@ const createChain = <Input = void, Output = Input>(
 
   return Object.assign(
     (input: Input) => {
-      let external: External[] | undefined;
+      let external: External[] = [];
       let promise: Promise<unknown> | undefined;
       task &&
         ((promise = new Promise<unknown>((...args) => (external = [args]))),
@@ -52,5 +52,5 @@ const createChain = <Input = void, Output = Input>(
 };
 
 export const chain = <Input = void, Output = Input>(
-  fn?: (params: Input, block: never) => Promise<Output> | Output,
+  fn?: (params: Input, blocker: Blocker) => Promise<Output> | Output,
 ) => createChain<Input, Output>(fn) as Action<Input, Output>;

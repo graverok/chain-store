@@ -1,8 +1,10 @@
+import type { Blocker } from "chain-store";
+
 export const supersede = <Result, Params>(
   request: (params: Params, init: { signal: AbortSignal }) => Promise<Result>,
 ) => {
   let abortController: AbortController | undefined;
-  return (params: Params, blocker: never) => {
+  return (params: Params, blocker: Blocker) => {
     abortController?.abort();
     abortController = new AbortController();
 
@@ -15,7 +17,7 @@ export const supersede = <Result, Params>(
 
     return new Promise<Result>((resolve, reject) => {
       res.then(resolve).catch((error: Error) => {
-        if (error && error.name === "AbortError") resolve(blocker);
+        if (error && error.name === "AbortError") resolve(blocker());
         reject(error);
       });
     });
