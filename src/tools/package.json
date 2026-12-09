@@ -1,11 +1,11 @@
 {
   "name": "@chain-store/tools",
   "description": "Tools for chain-store, a tiny yet surprisingly powerful event-based state manager",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "sideEffects": false,
   "peerDependencies": {
-    "chain-store": "^0.2.0"
+    "chain-store": "^0.3.0"
   },
   "devDependencies": {
     "chain-store": "../../chain-store-0.2.0-dev.tgz"

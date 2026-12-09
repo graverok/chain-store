@@ -9,9 +9,9 @@ npm install chain-store @chain-store/tools
 ### Table of contents:
 - [**sync**](#sync): Synchronizes stores across browser tabs using `BroadcastChannel`.
 - [**log**](#log): Logs chain emissions and store updates to `Redux DevTools`.
-- [**dedupe**](#dedupe): Deduplicates in-flight requests made by `.task`.
-- [**supersede**](#supersede): Supersedes any previous in-flight request with `AbortController`
-- [**throttle**/**debounce**](#throttle-debounce): Throttles or debounces chain command functions.
+- [**dedupe**](#dedupe): Deduplicates in-flight requests.
+- [**supersede**](#supersede): Supersedes any previous in-flight request with `AbortController`.
+- [**throttle**/**debounce**](#throttle-debounce): Throttles or debounces chain callbacks.
 
 
 <br/><span id="sync" />
@@ -103,7 +103,7 @@ log({ $data, action, task });
 
 <br/><span id="dedupe"/>
 
-## dedupe `#task`
+## dedupe `#chain`
 
 Deduplicates in-flight requests made by `.task`.
 If a call with matching parameters is already pending, dedupe returns its promise
@@ -123,21 +123,21 @@ instead of invoking the request function again, preventing duplicate emissions.
 import { dedupe } from "@chain-store/tools";
 import { request } from "./api"; 
 
-const deduped = chain<{ page: number }>()
+const deduped = chain((page: number) => ({ page }))
   .task(dedupe(
     request,                              /* Request */
     (a, b) => a.page === b.page           /* Comparison function */
   ));
 
-deduped({ page: 1 }).then(console.log);   /* Logs twice */
-deduped({ page: 1 }).then(console.log);
+deduped(1).then(console.log);             
+deduped(1).then(console.log);             /* Logs twice */
 
 deduped.done.watch(console.log);          /* Emits once */     
 ```
 
 <br/><span id="supersede"/>
 
-## supersede `#task`
+## supersede `#chain`
 
 Adds an `AbortSignal` to each request and supersedes the previous request by aborting its signal on subsequent calls.
 
@@ -152,17 +152,17 @@ Adds an `AbortSignal` to each request and supersedes the previous request by abo
 import { supersede } from "@chain-store/tools";
 import { request } from "./api"; 
 
-const superseded = chain<{ page: number }>()
+const superseded = chain((page: number) => ({ page }))
   .task(supersede(request));
 
-superseded({ page: 1 }).catch(console.log); /* Logs error */
-superseded({ page: 1 }).then(console.log);  /* Logs success */
+superseded(1).catch(console.log); /* Logs error */
+superseded(1).then(console.log);  /* Logs success */
 ```
 
 <br/><span id="throttle-debounce"/>
 
 ## throttle/debouce `#chain`
-Throttles or debounces chain command functions. Each call returns a `Promise` to implement delay. Skipped calls are rejected.
+Throttles or debounces chain callback functions. First call creates a `Promise` to implement delay.
 ### throttle/debouce`<P, R>(delay, command): (params: P) => Promise<R>`
 
 - **delay**: `number`<br/>
@@ -184,8 +184,8 @@ const debounced = act.map(debounce(200, (n) => `debounced: ${n}`))
 throttled.watch(console.log);
 debounced.watch(console.log);
 
-act(1);   //-> "throttled: 1"
+act(1);   //=> "throttled: 1"
 act(2);
-act(3);   //-> "throttled: 3" (in 200ms)
-          //-> "debounced: 3" (in 200ms)
+act(3);   //=> "throttled: 3" (in 200ms)
+          //=> "debounced: 3" (in 200ms)
 ```

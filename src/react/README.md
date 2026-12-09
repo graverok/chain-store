@@ -1,12 +1,12 @@
 # @chain-store/react
 
 **React** adapter for **chain-store**, a tiny yet surprisingly powerful event-based state manager.<br/>
-- Actions with pre-bound chains of filters and mappings;
+- Actions with pre-bound chains of transformations and filters;
 - Asynchronous tasks for business logic;
 - Independent stores that can be watched in full or in part;
 - Customizable synchronization between stores, actions, and tasks;
-- Small and dependency-free: **938 bytes** minified & brotlied with the React adapter included.
-- **Tools** to **sync** stores across tabs and **log** state changes to Redux DevTools.
+- Small and dependency-free: **902 bytes** minified & brotlied with the React adapter included.
+- **Tools** to **sync** stores across tabs, **log** state changes, and more.
 
 
 ```shell

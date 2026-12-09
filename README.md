@@ -1,17 +1,39 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./docs/chain-store-dark.svg?sanitize=true"/>
-  <img src="./docs/chain-store-light.svg?sanitize=true#gh-light-mode" height="50" />
+  <img src="./docs/chain-store-light.svg?sanitize=true#gh-light-mode" />
 </picture>
 
 
 #### Event-based state manager.<br/>Tiny in size. Big on capabilities.
-- Actions with pre-bound chains of filters and mappings;
+- Actions with pre-bound chains of transformations and filters;
 - Asynchronous tasks for business logic;
-- Independent stores that can be watched in full or in part;
+- Granular stores that can be watched in full or in part;
 - Customizable synchronization between stores, actions, and tasks;
 - Separate adapters for **React**, **Preact**, **Solid**, **Vue**, and **Angular**; built-in support for **Svelte**;
-- Small: **734 bytes** minified & brotlied, with zero dependencies.
+- Small: **696 bytes** minified & brotlied, with zero dependencies.
 - Tools to **sync** stores across tabs, **log** state changes, and more.
+
+## Overview
+
+The main goal of chain-store is to move application logic into actions. A chain of transformations and filters lets you handle complex operations in a single call, before fetching data from a server or updating the page.
+
+Everything in chain-store works through events. Calling a chain and updating a store are both events, and you can watch either of them to run any logic. A store update can trigger a chain, and a chain can update stores. 
+
+Watchers can be started and stopped at any time, and you can watch a whole store or just a part of it. This lets independent parts of an application stay connected as the logic grows.
+
+```ts
+import { chain, store } from "chain-store";
+
+const $counter = store({ count: 0 });
+const change = chain((n: number) => $counter.get().count + n);
+
+$counter.on(change, (state, count: number) => ({ ...state, count }))
+
+$counter.map(state => state.count)
+  .watch((count) => console.log(`Count is: ${count}`));
+
+change(1); //=> "Count is: 1"
+```
 
 
 ### Installation
@@ -20,12 +42,11 @@
 npm install chain-store
 ```
 
-
-### Table of contents:
-- [**Action**](#action)<br/>
-- [**Task**](#task)  •  [Task call](#task-call) <br/>
-- [**Store**](#store)  •  [Partial store](#partial-store)  •  [Optional mutability](#optional-mutability)<br/>
-- **Adapters**  •  [React/Preact](#react-preact)  •  [Solid](#solid)  •  [Vue](#vue)  •  [Svelte](#svelte)  •  [Angular](#angular)<br/>
+### Table of contents
+- [**Action**](#action)
+- [**Task**](#task)
+- [**Store**](#store)
+- **Frameworks**: [React (Preact)](#react-preact) • [Solid](#solid) • [Vue](#vue) • [Svelte](#svelte) • [Angular](#angular)</small><br/>
 - [**Chain life cycle**](#chain-life-cycle)<br/>
 - [**Types summary**](#types-summary)<br/>
 - [**Tools**](#tools)  `sync` `log` `dedupe` `supersede` `throttle` `debounce`
@@ -34,176 +55,167 @@ npm install chain-store
 
 ## Action
 
-An **action** takes an `Input` and emits an `Output` through a chain of commands. A chain supports three types of commands:
+An **action** takes an `Input` and transforms it into an `Output` using a callback function.
+The callback is optional. If not provided, the action passes its input through as its output.
 
-- **`.map`** transforms the value from the previous command and passes the result to the next command.
-- **`.filter`** conditionally stops execution based on the value from the previous command.
-- **`.task`** returns a [Task](#tasks): an asynchronous action designed for business logic.
-
-```ts
-import { chain, type Action, type Task } from "chain-store";
-
-/** Create an action */
-const testAction: Action<number, string> = chain<number>()
-  .filter((page: number) => page >= 1)
-  .map((page: number) => page.toString())
-```
-
-<br/>
-
-Subscribe to Action emitted outputs with `.watch` method.
-It takes callback `(value: Output) => void` and returns `Disposer`, a void
-function to cancel subscription.
-
-
-```ts
-/** Subscribe to action emitted outputs */
-const dispose = testAction.watch(console.log);
-
-/** Call the action */
-testAction(1);                            //=> "1"
-testAction(0);                            /* no output, 
-                                             negative value is filtered out */
-/** Stop watching */
-dispose();
-```
-
-<br/>You can split a chain into separate actions as needed. Calling any action in the chain causes the other actions to emit their respective outputs.
 
 ```ts
 import { chain, type Action } from "chain-store";
 
-const number: Action<number, number> = chain<number>();
-const double: Action<number, number> = number.map(n => n * 2);
-const string: Action<number, string> = number.map(n => n.toString());
+const parse: Action<string, number> = chain((val: string) => +val);
+const same: Action<number, number> = chain<number>();
 
-double.watch((value) => console.log("double", value));
-string.watch((value) => console.log("string", value));
+parse.watch((parsed: number) => console.log(parsed));
+same.watch((value: number) => console.log(value));
 
-number(42);                               //=> "double", 84
-                                          //=> "string", "42"
-
-/** It doesn't matter which action in the chain you call */
-double(-1);                               //=> "double", -2
-                                          //=> "string", "-2"
+parse("5");  //=> 5
+same(5);    //=> 5
 ```
 
-<br/>
+### Chaining
 
-A chain can include asynchronous commands. It waits for each promise to resolve 
-before passing its result down the chain. Any rejection or thrown error stops execution.
+You can transform the input further by chaining action with the `.map` method. It accepts a callback like the one passed to chain and transforms the value produced by the previous action.
+
 ```ts
-const action = chain<number>()
-  .map(async (n: number) => n.toString())
-  .filter((s: string) => s.length > 1);
+// Action<number, string[]>
+const action = chain((value: number) => value * 2)
+  .map((doubled: number) => doubled.toString())
+  .map((value: string) => [value]);
+```
 
-action.watch((result: string) => {...})
+You can keep the entire chain in one action or save intermediate actions as separate references and subscribe to any of them.
+All actions in a chain refer to the same complete chain. Calling any action in the chain runs every command from the beginning and produces the same final result.
+
+
+```ts
+const double = chain((n) => n * 2);
+const toString = double.map((n) => n.toString());
+
+double.watch((output) => console.log(`double is: ${output}`));
+toString.watch((output) => console.log(output));
+
+toString(10);   //=> 20
+                //=> "20"
+```
+If you want one-way connection create separate chains and connect one to another with `.watch`.
+
+```ts
+const source = chain<number>();
+const target = chain((n: number) => n * 2);
+
+/** Calling source will trigger target,
+ *  but calling target won't trigger source*/
+source.watch(target);
+```
+
+### Blocking
+
+A command can also stop the chain. Each command receives a `Blocker` function as second argument. Call it to prevent the action from emitting a value or executing any further.
+
+```ts
+const filter = chain((value: number, block: Blocker) => {
+  if (value < 0) block();
+  return value;
+});
+
+filter.watch(console.log)
+
+filter(10);    //-> 10
+filter(-10);   /* No output */
+```
+
+### Async commands
+
+A chain can include asynchronous callbacks. A returned promise is resolved before its result is passed down the chain. If a callback throws an error or its promise is rejected, execution stops.
+If a callback returns the same promise instance (`===`) as one already in flight, the duplicate is opted out.
+
+```ts
+const action = chain()
+  .map(async (n: number) => n.toString());
 ```
 
 <br/>
 
 ## Task
 
-Tasks are the logical endpoints of chains and are designed for business logic.
-When called, a task emits its input parameters. It also emits a success or failure
-event when the operation resolves or rejects, much like a promise.
-Tasks are always asynchronous, even when given a synchronous command.
-
-Create a task by adding the `.task` command to an action chain.
+A task is the logical endpoint of a chain and is designed for business logic. Create a task by extending the chain with `.task` method.
 
 ```ts
 import { chain, type Task } from "chain-store";
+import { fetchUsers, type User } from "./api";
 
-type Result = { data: string };
-
-const task: Task<string, string, Result> = chain<string>()
-  .map((str: string) => str.toUpperCase())
-  .task((str: string) => ({ data: str }));
-
-task.watch((params: string) =>
-  console.log("task", params)
-);
-task.done.watch((result: Result, params: string) =>
-  console.log("task.done", result, params)
-);
-task.fail.watch((error: Error, params: string) =>
-  console.log("task.fail", params, error)
-);
-task.end.watch((params: string) =>
-  console.log("task.end", params)
-);
-
-task("test");                             //=> "task", "TEST"
-
-//=> "task.done", { data: "TEST" }, "TEST"
-//=> "task.end", "TEST"
+const loadUsers: Task<number, string, User[]> = chain<number>()
+  .map((page: number) => `/users/?page=${page}`)
+  .task(fetchUsers);
 ```
 
-If a task command returns the same (`===`) promise that is already pending within
-the task, the emission is skipped to avoid unnecessary store updates. If a chain
-is blocked or an error is thrown before the task runs, no fail event is emitted.
+Task works exactly as an Action but always runs asynchronously, even with a synchronous callback, 
+and it has a different emission mechanism that gives you full control over its execution. 
 
----
+
+```ts
+task: Task<Input, Params, Result>;
+
+/* Emits on call */
+task.watch((params: Params) => {...});
+
+/* Emits on success */
+task.done.watch((result: Result, params: Params) => {...});
+
+/* Emits on failure */
+task.done.watch((error: Error, params: Params) => {...});
+
+/* Emits on settling */
+task.end.watch((params: Params) => {...});
+```
+
 
 ### Task call 
 
-Each call to a task returns a `Promise<Result>` that represents the current task 
-execution. This is useful for accessing the task’s result outside the store or 
-running code when the task resolves.
+Calling a task also returns a `Promise<Result>`, so you can track its execution at the call site.
+Unlike emissions, which can be skipped when a call is filtered, deduplicated, or fails inside a chain, the returned Promise always settles, either with success or with an error.
 
 ```ts
-const getUsers = chain<number>().task(page => `/users/page?=${page}`);
-
-getUsers(1).then(() => {
-  ...
-})
-```
-
-Unlike emission, which stops when filtered out, the promise returned by a task call rejects with `ChainFilter` error.
-
-```ts
-const filter = chain<number>()
-  .filter(n => n > 0)
-  .task(...);
-
-task(0)
-  .catch((err) => console.log(err.name)); //=> "ChainFilter"
-
+try {
+  const users: User[] = await loadUsers(1);
+} catch (err) {
+  console.error(err);
+}
 ```
 
 <br/>
 
 ## Store
 
-Stores are small and granular. They can hold any type of data—objects, arrays,
-functions, or anything else. No changes happen behind the scenes; you control
-all updates.
+Store is designed to be small and granular. They can hold any type of data—objects, arrays,
+functions, or anything else. 
 
+When creating a store, you must specify its initial state. Use the `.set(nextState)` method to set a new state and `.get()` to read it.
 ```ts
 import { store } from "chain-store";
 
-type State = { data: string };
-const $store = store<State>({ data: "init" });
+type User = { name: string };
+const $user = store<User>({ name: "Adam" });
 
-$store.watch((state: State) => {
-  console.log(state.data)
-});
-
-$store.set({ data: "test1" });            //=> "test1"
+$user.set({ name: "Eve"});
+console.log($user.get());         //=> { name: "Eve" }
 ```
 
-<br/>A store also have `.subscription` method differs from `.watch` only by immediate
+Store changes are emitted the same way actions and tasks emit. Use the `.watch` method to watch store changes.
+```ts
+$user.watch((state: User) => {
+  console.log(state.name);      
+});
+```
+
+A store also have `.subscribe` method differs from `.watch` only by immediate
 invoking subscription callback with current state value.
 
-```ts
-const dispose = $store.subscribe((state: State) => {
-  console.log(state.data)                //=> "init"
-});
+---
 
-dispose();
-```
+### Subscription updates
 
-<br/>A store can be updated by actions, tasks, or other stores with `.on`/`.off` methods.
+A store can be updated by actions, tasks, or other stores with `.on`/`.off` methods.
 
 ```ts
 type Data = { name: string };
@@ -211,12 +223,6 @@ type Data = { name: string };
 const $data = store<Data>({ name: "chain" });
 const $state = store<{ data: Data }>({ data: $data.get() });
 
-/*
-  Update one store from another.
-  
-  Alternatively:
-  $data.watch(data => $state.set({ ...$state.get(), data }));
-*/
 $state.on($data, (state, data) => {
   return { ...state, data };
 });
@@ -244,9 +250,8 @@ $state.off($data);
 $data.off(); /* Removes all subscriptions */
 ```
 
----
 
-### Partial store
+### Partial Stores
 
 Use `.map` on a store to get part of its state. Partial stores are read-only and
 cannot be updated directly.
@@ -269,7 +274,7 @@ Before nullifying a partial store, make sure to call its `.off()` method to disp
 
 ---
 
-### Optional mutability
+### Mutability
 
 Stores let you mutate state within updater callbacks while notifying watchers only when the watched value changes. Changes are detected using strict equality (`===`).
 
@@ -295,17 +300,14 @@ $store.map(user => user.name).watch(() => console.log("name changed"));
 
 setUser({ name: "store" });               //=> "data changed"
                                           //=> "name changed"
-
 setName("test");                          //=> "name changed"
-
 setUser({ name: "test" });                //=> "data changed"
-
 setUser($store.get());                    /* No output: nothing changed */
 ```
 
 <br/>
 
-## Adapters
+## Frameworks
 
 <span id="react-preact"/>
 
@@ -324,10 +326,9 @@ import { chain, store, type Store } from "@chain-store/react";
 /* Store */
 const $counter: Store<number> = store({ count: 0 });
 
-const change = chain<"plus" | "minus">()
-  .map(val => val === "plus" ? 1 : -1)
-  .map((val: number) => $counter.get().count + val)
-  .filter((count: number) => count >= 0);
+const change = chain<number>()
+  .map((inc: number) => $counter.get().count + inc)
+  .map((total: number, block: Blocker) => total < 0 ? block() : total);
 
 $counter.on(change, (state, count: number) => {
   return {...state, count }
@@ -338,9 +339,9 @@ const App = () => {
   const count = $counter.use(state => state.count);
 
   return <>
-    <button onClick={() => change("minus")}>Decrement</button>
+    <button onClick={() => change(-1)}>Decrement</button>
     <strong>Counter: {count}</strong>
-    <button onClick={() => change("plus")}>Increment</button>
+    <button onClick={() => change(1)}>Increment</button>
   </>;
 };
 ```
@@ -370,7 +371,7 @@ const $counter: Store<number> = store({ count: 0 });
 const change = chain<"plus" | "minus">()
   .map(val => val === "plus" ? 1 : -1)
   .map((val: number) => $counter.get().count + val)
-  .filter((count: number) => count >= 0);
+  .map((count: number, block: Blocker) => count < 0 ? block() : count);
 
 $counter.on(change, (state, count: number) => {
   return {...state, count }
@@ -414,7 +415,7 @@ Vue adapter re-export the core API and types extending `store` with **.use()** h
   const change = chain<"plus" | "minus">()
     .map(val => val === "plus" ? 1 : -1)
     .map((val: number) => $counter.get().count + val)
-    .filter((count: number) => count >= 0);
+    .map((count: number, block: Blocker) => count < 0 ? block() : count);
 
   $counter.on(change, (state, count: number) => {
     return {...state, count }
@@ -455,7 +456,7 @@ Svelte works out of the box because `chain-store` implements Svelte’s store co
   const change = chain<"plus" | "minus">()
     .map(val => val === "plus" ? 1 : -1)
     .map((val: number) => counter.get().count + val)
-    .filter((count: number) => count >= 0);
+    .map((count: number, block: Blocker) => count < 0 ? block() : count);
   
   counter.on(change, (state, count: number) => {
     return {...state, count }
@@ -491,7 +492,7 @@ const $counter: Store<number> = store({ count: 0 });
 const change = chain<"plus" | "minus">()
   .map(val => val === "plus" ? 1 : -1)
   .map((val: number) => $counter.get().count + val)
-  .filter((count: number) => count >= 0);
+  .map((count: number, block: Blocker) => count < 0 ? block() : count);
 
 $counter.on(change, (state, count: number) => {
   return {...state, count }
@@ -529,7 +530,8 @@ The `use` hook accepts optional state mapper.
 
 ## Chain life cycle
 
-Every chain has a queue of commands. Each `.map` or `.filter` call adds a command to the queue. Actions with fewer commands run earlier.
+Every chain has a queue of callbacks. Each `.map` or `.task` method adds a callback to the queue. 
+Actions with fewer callbacks run and emit earlier. Task's `.done`, `.fail` and `.end` are asynchronous and emit at the end. 
 
 ```js
 const act1 = chain();                     // 0 commands 
@@ -541,7 +543,7 @@ const act4 = act2.map()                   // 3 commands
 /* act1 -> act3 -> act2 -> task1 -> act4 -> task1.done -> task1.end */
 ```
 
-A command emits its output *before* passing it down the chain. As a result, all watchers are notified before the next command runs.
+Every action in the chain emits its output *before* passing it down the chain. As a result, all watchers are notified before the next command runs.
 
 ```@ts
 const act1 = chain<number>();
@@ -573,15 +575,11 @@ const act2 = act1.map(() => $store.get());  /* returns act1 output value */
   Emits `Output` when the action completes.
 
 
-- **map**:`(fn: <Mapped>(param: Output) => Promise<Mapped> | Mapped): Action<Input, Mapped>`<br/>
+- **map**:`(fn?: <Mapped>(param: Output, block: Blocker) => Promise<Mapped> | Mapped): Action<Input, Mapped>`<br/>
   Creates a new action that transforms `Output` into `Mapped`.
 
 
-- **filter**:`(fn: (param: Output) => Promise<boolean> | boolean): Action<Input, Output>`<br/>
-  Creates a new action that filters `Output`. If the value is filtered out, execution and emission stop.
-
-
-- **task**:`(fn: <Result>(param: Output) => Promise<Result>): Task<Input, Output, Result>`<br/>
+- **task**:`(fn?: <Result>(param: Output, block: Blocker) => Promise<Result>): Task<Input, Output, Result>`<br/>
   Creates a `Task` with the provided asynchronous command.
 
 ---
@@ -625,8 +623,8 @@ const act2 = act1.map(() => $store.get());  /* returns act1 output value */
   Subscribes the store to a unit's emitter. `fn` must return the next state. Only one subscription per unit is allowed at a time. If unit emits `State`, you don't need to specify second parameter.
 
 
-- **off**:`(unit: Unit): Store<State>`<br/>
-  Unsubscribes the store from a unit.
+- **off**:`(unit?: Unit): Store<State>`<br/>
+  Unsubscribes the store from a unit. If no unit provided, all store's subscriptions will be disposed.
 
 
 - **map**: `(mapper: <Mapped>(state: State) => Mapped): StorePart<Mapped>`<br/>
@@ -634,7 +632,7 @@ const act2 = act1.map(() => $store.get());  /* returns act1 output value */
 
 
 - **subscribe**:`(fn: (state: State) => void): Disposer`<br/>
-  Like `Unit.watch`,  but immediately invokes the callback with the current state value.
+  Like `.watch`,  but immediately invokes the callback with the current state value.
 
 <br/>
 
@@ -648,7 +646,7 @@ npm install @chain-store/tools
 Synchronizes stores across browser tabs using `BroadcastChannel`.
 
 ```ts
-import { sync } from "@chains-store/tools";
+import { sync } from "@chain-store/tools";
 
 const $name = store("Ada");
 const $items = store([]);
@@ -656,7 +654,7 @@ const $items = store([]);
 sync({ $name, $items });
 ```
 
-[**Full specs**](https://github.com/graverok/chain-store/tree/main/src/tools#sync)
+[**Full specs**](https://github.com/graverok/chain-store/tree/main/src/tools/README.md#sync)
 
 ---
 
@@ -673,12 +671,12 @@ const $store = store().on(action);
 log({ $store }, { action });
 ```
 
-[**Full specs**](https://github.com/graverok/chain-store/tree/main/src/tools#log)
+[**Full specs**](https://github.com/graverok/chain-store/tree/main/src/tools/README.md#log)
 
 ---
 
 ### dedupe`(request, compare?)`
-Deduplicates in-flight requests made by `.task`.
+Deduplicates in-flight requests.
 
 
 ```ts
@@ -688,12 +686,12 @@ import { request } from "./api";
 const deduped = chain<number>().task(dedupe(request));
 ```
 
-[**Full specs**](https://github.com/graverok/chain-store/tree/main/src/tools#dedupe)
+[**Full specs**](https://github.com/graverok/chain-store/tree/main/src/tools/README.md#dedupe)
 
 ---
 
 ### supersede`(request)`
-Supersedes any previous in-flight request made by `.task`.
+Supersedes any previous in-flight request.
 
 
 ```ts
@@ -703,12 +701,12 @@ import { request } from "./api";
 const superseded = chain<number>().task(supersede(request));
 ```
 
-[**Full specs**](https://github.com/graverok/chain-store/tree/main/src/tools#supersede)
+[**Full specs**](https://github.com/graverok/chain-store/tree/main/src/tools/README.md#supersede)
 
 ---
 
 ### throttle/debounce`(delay, command)`
-Throttles or debounces `chain` command functions.
+Throttles or debounces `chain` callbacks.
 
 
 ```ts
@@ -719,4 +717,4 @@ const throttled = action.map(throttle(200, (n) => n * 2));
 const debounced = action.map(debounce(200, (n) => n * 2));
 ```
 
-[**Full specs**](https://github.com/graverok/chain-store/tree/main/src/tools#throttle-debounce)
+[**Full specs**](https://github.com/graverok/chain-store/tree/main/src/tools/README.md#throttle-debounce)

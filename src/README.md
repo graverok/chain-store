@@ -1,92 +1,35 @@
 # ![chain-store](https://graverok.github.io/chain-store/docs/chain-store-light.svg)
 
 #### Event-based state manager.<br/>Tiny in size. Big on capabilities.
-- Actions with pre-bound chains of filters and mappings;
+- Actions with pre-bound chains of transformations and filters;
 - Asynchronous tasks for business logic;
 - Independent stores that can be watched in full or in part;
 - Customizable synchronization between stores, actions, and tasks;
 - Separate adapters for [**React**](https://www.npmjs.com/package/@chain-store/react), [**Preact**](https://www.npmjs.com/package/@chain-store/preact), [**Solid**](https://www.npmjs.com/package/@chain-store/solid), [**Vue**](https://www.npmjs.com/package/@chain-store/vue), and [**Angular**](https://www.npmjs.com/package/@chain-store/angular); built-in support for **Svelte**;
-- Small: **734 bytes** minified & brotlied, with zero dependencies.
+- Small: **696 bytes** minified & brotlied, with zero dependencies.
 - [**Tools**](https://www.npmjs.com/package/@chain-store/tools) to **sync** stores across tabs, **log** state changes, and more.
 
 
-### Installation
+## Overview
 
-```shell
-npm install chain-store
-```
+The main goal of chain-store is to move application logic into actions. A chain of transformations and filters lets you handle complex operations in a single call, before fetching data from a server or updating the page.
 
-### Usage
+Everything in chain-store works through events. Calling a chain and updating a store are both events, and you can watch either of them to run any logic. A store update can trigger a chain, and a chain can update stores.
 
-```ts
-// store.ts
-import { type Action, chain, store, type Task } from "chain-store";
-
-type State = {
-  page: number;
-  data: Record<number, string[]>;
-};
-
-const $store = store<State>({
-  page: 1,
-  data: {},
-});
-
-/** Action to map the direction to a page increment and filters out invalid values. */
-export const changePage: Action<boolean, number> = chain<boolean>()
-  .map((forward: boolean) => (forward ? 1 : -1))
-  .filter((inc: number) => $store.get().page + inc >= 1);
-
-/** Task to fetch data for the current page. */
-export const fetchData: Task<void, number, string[]> = chain()
-  .map(() => $store.get().page)
-  .task((page: number): Promise<string[]> =>
-    fetch(`/data?page=${page}`).then((result) => result.json()),
-  );
-
-$store
-  .on(changePage, (state, inc: number) => {
-    /** Mutate the page in place to avoid emitting the entire store. */
-    state.page += inc;
-    return state;
-  })
-  .on(fetchData.done, (state: State, result: string[], params: number) => ({
-    ...state,
-    data: { ...state.data, [params]: result },
-  }));
-
-/** Automatically fetches data whenever the page changes. */
-$store.map((state: State) => state.page).watch(() => fetchData());
-```
+Watchers can be started and stopped at any time, and you can watch a whole store or just a part of it. This lets independent parts of an application stay connected as the logic grows.
 
 ```ts
-// index.ts
-import { chain } from "chain-store";
-import { changePage, fetchData } from "./store";
+import { chain, store } from "chain-store";
 
-/** Creates an action to add an item. */
-const addItem = chain<void, string>()
-  .map(() => prompt("Enter value:"))
-  .filter((item: string | null) => Boolean(item))
-  .target((item) => fetch(`/add?item=${item as string}`, { method: "PUT" }));
+const $counter = store({ count: 0 });
+const change = chain((n: number) => $counter.get().count + n);
 
-/** Refreshes the current page after an item is added. */
-addItem.done.watch(() => fetchData());
+$counter.on(change, (state, count: number) => ({ ...state, count }))
 
-const buttonAdd = document.querySelector<HTMLButtonElement>("#add-user");
+$counter.map(state => state.count)
+  .watch((count) => console.log(`Count is: ${count}`));
 
-buttonAdd?.addEventListener("click", () => {
-  buttonAdd.setAttribute("disabled", "true");
-  addItem().finally(() => buttonAdd.removeAttribute("disabled"));
-});
-
-document
-  .querySelector("#next-page")
-  ?.addEventListener("click", () => changePage(true));
-
-document
-  .querySelector("#prev-page")
-  ?.addEventListener("click", () => changePage(false));
+change(1); //=> "Count is: 1"
 ```
 
 [**More information**](https://github.com/graverok/chain-store)
