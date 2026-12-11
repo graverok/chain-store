@@ -215,3 +215,21 @@ test("empty callbacks", () => {
   expect(fn1).toHaveBeenCalledExactlyOnceWith("10");
   expect(fn2).toHaveBeenCalledExactlyOnceWith(10);
 });
+
+test("stored promises", async () => {
+  const promise = new Promise<number>((resolve) => {
+    setTimeout(() => resolve(10), 200);
+  });
+  const fn = vi.fn();
+
+  const act = chain<number>(() => promise);
+  act.watch(fn);
+
+  act(10);
+  act(10);
+  await delay(200);
+  expect(fn).toHaveBeenCalledTimes(1);
+  act(10);
+  await delay(200);
+  expect(fn).toHaveBeenCalledTimes(2);
+});

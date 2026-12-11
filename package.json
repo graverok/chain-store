@@ -1,12 +1,12 @@
 {
   "name": "chain-store",
-  "description": "A tiny yet surprisingly powerful state manager with event-driven stores, extensible action chains, and async workflows in just 696 bytes.",
-  "version": "0.3.0",
+  "description": "A tiny yet surprisingly powerful state manager with event-driven stores, extensible action chains, and async workflows in just 678 bytes.",
+  "version": "0.3.1",
   "author": {
     "name": "Aleksandr Gurianov",
     "url": "http://golova.pro"
   },
-  "homepage": "https://graverok.github.io/chain-store",
+  "homepage": "https://github.com/graverok/chain-store",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/graverok/chain-store.git"

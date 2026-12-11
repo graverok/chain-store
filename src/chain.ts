@@ -21,8 +21,9 @@ const createChain = <Input = void, Output = Input>(
       let external: External[] = [];
       let promise: Promise<unknown> | undefined;
       task &&
-        ((promise = new Promise<unknown>((...args) => (external = [args]))),
-        promise.catch(() => {}));
+        (promise = new Promise<unknown>(
+          (...args) => (external = [args]),
+        )).catch(() => {});
       invoke(input, start ?? config, [1], config, external);
       return promise;
     },

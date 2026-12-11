@@ -19,13 +19,12 @@ export interface Emitter extends Watcher {
 
 export const subscriber = (emitter: Emitter[], key = 0) => ({
   watch: (fn: Watcher) => {
-    if (!emitter[key]) {
-      emitter[key] = function (this: unknown, ...args: unknown[]) {
+    (
+      emitter[key]?.l ??
+      ((emitter[key] = function (this: unknown, ...args: unknown[]) {
         emitter[key].l.forEach((watcher) => watcher.call(this, ...args));
-      } as Emitter;
-      emitter[key].l = new Set<Watcher>();
-    }
-    emitter[key].l.add(fn);
+      } as Emitter).l = new Set<Watcher>())
+    ).add(fn);
     return () => {
       emitter[key].l.delete(fn);
     };
@@ -39,8 +38,6 @@ const resolver = <Result>(
   response instanceof Promise
     ? response.then(callback, (e) => callback(e, 1))
     : callback(response);
-
-const blocker = () => Object.assign(new Error(), { name: "ChainBlock" });
 
 export const invoke = <P, T = P>(
   payload: P | Error | undefined,
@@ -71,21 +68,27 @@ export const invoke = <P, T = P>(
       ? forward(payload as T | Error, aborted)
       : (task && emt?.(payload),
         (response = fn
-          ? fn(payload, (() => (block = blocker())) as Blocker)
+          ? fn(
+              payload,
+              (() => ((block = new Error()).name = "ChainBlock")) as Blocker,
+            )
           : payload),
         config[3]
           ?.get(response as Promise<T>)
           ?.push(external?.[0] as External) ??
           (response instanceof Promise &&
             (config[3] = config[3] ?? new Map()).set(response, external),
-          task
-            ? resolver(Promise.resolve(response), (result, index) => {
-                config[3]?.delete(response as Promise<T>);
-                !block && (rest[index ?? 0] as Emitter)?.(result, payload);
-                !block && (rest[2] as Emitter)?.(payload);
-                forward(result, index);
-              })
-            : resolver(response, forward)));
+          resolver(
+            task ? Promise.resolve(response) : response,
+            (result, aborted) => (
+              config[3]?.delete(response as Promise<T>),
+              task &&
+                !block &&
+                ((rest[aborted ?? 0] as Emitter)?.(result, payload),
+                (rest[2] as Emitter)?.(payload)),
+              forward(result, aborted)
+            ),
+          )));
   } catch (err) {
     forward(err, 1);
   }
