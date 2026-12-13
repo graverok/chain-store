@@ -17,55 +17,52 @@ export interface Emitter extends Watcher {
   l: Set<Watcher>;
 }
 
-export const subscriber = (emitter: Emitter[], key = 0) => ({
-  watch: (fn: Watcher) => {
+export const subscriber = (emitter: Emitter[], key: number) => ({
+  watch: (fn: Watcher) =>
     (
       emitter[key]?.l ??
       ((emitter[key] = function (this: unknown, ...args: unknown[]) {
         emitter[key].l.forEach((watcher) => watcher.call(this, ...args));
       } as Emitter).l = new Set<Watcher>())
-    ).add(fn);
-    return () => {
+    ).add(fn) &&
+    (() => {
       emitter[key].l.delete(fn);
-    };
-  },
+    }),
 });
-
-const resolver = <Result>(
-  response: Promise<Result> | Result,
-  callback: (result: Result | Error, failed?: number) => void,
-) =>
-  response instanceof Promise
-    ? response.then(callback, (e) => callback(e, 1))
-    : callback(response);
 
 export const invoke = <P, T = P>(
   payload: P | Error | undefined,
   config: Config,
   queue: Queue,
   init: Config,
-  external?: External[],
-  aborted?: number,
+  external: External[],
+  fail?: number,
 ) => {
   const [task, fn, emt, , ...rest] = config;
   let response: Promise<T> | T;
   let block: Error;
 
-  const forward = (result: T | unknown, aborted = block ? 1 : 0) =>
+  const resolve = (result: T | Error, index = block ? 1 : 0, call = 1) => {
+    config[3]?.delete(response as Promise<T>);
     task
-      ? init === config &&
-        external?.forEach((ext) => ext?.[aborted]((block ?? result) as Error))
-      : (!aborted && emt?.(result),
+      ? (call &&
+          !block &&
+          ((rest[index] as Emitter)?.(result, payload),
+          (rest[2] as Emitter)?.(payload)),
+        init === config &&
+          external.forEach((ext) => ext[index]((block ?? result) as Error)))
+      : (!index && emt?.(result),
         (rest as Config[]).forEach((config) =>
           queue.push(() =>
-            invoke(block ?? result, config, queue, init, external, aborted),
+            invoke(block ?? result, config, queue, init, external, index),
           ),
         ),
         rest.forEach(() => (queue[queue[0]++] as () => void)()));
+  };
 
   try {
-    aborted
-      ? forward(payload as T | Error, aborted)
+    fail
+      ? resolve(payload as T | Error, fail, 0)
       : (task && emt?.(payload),
         (response = fn
           ? fn(
@@ -73,23 +70,13 @@ export const invoke = <P, T = P>(
               (() => ((block = new Error()).name = "ChainBlock")) as Blocker,
             )
           : payload),
-        config[3]
-          ?.get(response as Promise<T>)
-          ?.push(external?.[0] as External) ??
+        config[3]?.get(response as Promise<T>)?.push(external[0] as External) ??
           (response instanceof Promise &&
             (config[3] = config[3] ?? new Map()).set(response, external),
-          resolver(
-            task ? Promise.resolve(response) : response,
-            (result, aborted) => (
-              config[3]?.delete(response as Promise<T>),
-              task &&
-                !block &&
-                ((rest[aborted ?? 0] as Emitter)?.(result, payload),
-                (rest[2] as Emitter)?.(payload)),
-              forward(result, aborted)
-            ),
-          )));
-  } catch (err) {
-    forward(err, 1);
+          response instanceof Promise || task
+            ? Promise.resolve(response).then(resolve, (e) => resolve(e, 1))
+            : resolve(response)));
+  } catch (e) {
+    resolve(e as Error, 1, 0);
   }
 };

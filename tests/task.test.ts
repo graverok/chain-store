@@ -9,6 +9,20 @@ const handler =
     res = (res + ` ${p}-${r.map((x) => JSON.stringify(x)).join("-")}`).trim();
   };
 
+test("task types", () => {
+  const task = chain<void>().task();
+  expect(task).toBeInstanceOf(Function);
+  expect(task.watch).toBeInstanceOf(Function);
+  expect(task.done.watch).toBeInstanceOf(Function);
+  expect(task.fail.watch).toBeInstanceOf(Function);
+  expect(task.end.watch).toBeInstanceOf(Function);
+
+  const dispose = task.watch(() => void 0);
+  expect(dispose).toBeInstanceOf(Function);
+  expect(dispose()).toBeUndefined();
+  expect(task()).toBeInstanceOf(Promise);
+});
+
 test("task", async () => {
   res = "";
   const act1 = chain<number>();

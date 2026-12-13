@@ -18,8 +18,8 @@ const createChain = <Input = void, Output = Input>(
 
   return Object.assign(
     (input: Input) => {
-      let external: External[] = [];
       let promise: Promise<unknown> | undefined;
+      let external: External[] = [];
       task &&
         (promise = new Promise<unknown>(
           (...args) => (external = [args]),

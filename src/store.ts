@@ -15,7 +15,7 @@ const createStore = <State, Parent extends unknown | void = void>(
   };
 
   const store = {
-    ...subscriber(emt),
+    ...subscriber(emt, 0),
     subscribe: (watcher: Watcher) => (watcher(state), store.watch(watcher)),
     get: () => state,
     map: <Selector>(fn: (state: State) => Selector) =>
@@ -24,7 +24,9 @@ const createStore = <State, Parent extends unknown | void = void>(
         (set) => (
           (maps = maps ?? new Map()).set(set, fn),
           {
-            off: () => maps.delete(set),
+            off() {
+              maps.delete(set);
+            },
           }
         ),
       ),
@@ -50,6 +52,7 @@ const createStore = <State, Parent extends unknown | void = void>(
       set,
     }),
   } as unknown as Parent extends void ? Store<State> : StorePart<State>;
+
   return store;
 };
 

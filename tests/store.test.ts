@@ -7,6 +7,40 @@ const handler = (p: string) => (r: any) => {
   res = (res + ` ${p}-${r}`).trim();
 };
 
+test("store types", () => {
+  const $store = store(1);
+  const act = chain<number>();
+  expect($store.watch).toBeInstanceOf(Function);
+  expect($store.subscribe).toBeInstanceOf(Function);
+  expect($store.set).toBeInstanceOf(Function);
+  expect($store.get).toBeInstanceOf(Function);
+  expect($store.on).toBeInstanceOf(Function);
+  expect($store.off).toBeInstanceOf(Function);
+  expect($store.map).toBeInstanceOf(Function);
+  expect($store.on(act)).toBe($store);
+  expect($store.off(act)).toBe($store);
+  expect($store.off()).toBe($store);
+
+  let dispose = $store.watch(() => void 0);
+  expect(dispose).toBeInstanceOf(Function);
+  expect(dispose()).toBeUndefined();
+
+  dispose = $store.subscribe(() => void 0);
+  expect(dispose).toBeInstanceOf(Function);
+  expect(dispose()).toBeUndefined();
+
+  const $part = $store.map((n) => n);
+  expect($part.map).toBeInstanceOf(Function);
+  expect($part.off).toBeInstanceOf(Function);
+  expect($part.watch).toBeInstanceOf(Function);
+  expect($part.subscribe).toBeInstanceOf(Function);
+  expect($part.off()).toBeUndefined();
+  //@ts-expect-error
+  expect($part.on).toBeUndefined();
+  //@ts-expect-error
+  expect($part.set).toBeUndefined();
+});
+
 test("store", async () => {
   res = "";
   const fn1 = chain<number>();

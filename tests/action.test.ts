@@ -7,6 +7,19 @@ const handler = (p: string) => (r: any) => {
   res = (res + ` ${p}-${JSON.stringify(r)}`).trim();
 };
 
+test("action types", () => {
+  const action = chain<void>();
+  expect(action).toBeInstanceOf(Function);
+  expect(action.watch).toBeInstanceOf(Function);
+  expect(action.map).toBeInstanceOf(Function);
+  expect(action.task).toBeInstanceOf(Function);
+
+  const dispose = action.watch(() => void 0);
+  expect(dispose).toBeInstanceOf(Function);
+  expect(dispose()).toBeUndefined();
+  expect(action()).toBeUndefined();
+});
+
 test("action chaining and disposing", () => {
   res = "";
   const fn1 = chain<number>();
