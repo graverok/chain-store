@@ -5,7 +5,7 @@
 - Asynchronous tasks for business logic;
 - Independent stores that can be watched in full or in part;
 - Customizable synchronization between stores, actions, and tasks;
-- Small and dependency-free: **901 bytes** minified & brotlied with the Solid adapter included.
+- Small and dependency-free: **870 bytes** minified & brotlied with the Solid adapter included.
 - **Tools** to **sync** stores across tabs, **log** state changes, and more.
 
 
